@@ -1,0 +1,52 @@
+name: rapid-build
+
+on:
+  push:
+    branches:
+      - rapid-upload-mode
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Build linux/amd64 static binary
+        run: |
+          set -e
+          mkdir -p dist
+          builtAt="$(date +'%F %T %z')"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags=jsoniter \
+            -ldflags "-w -s \
+              -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.BuiltAt=$builtAt' \
+              -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.GitAuthor=The OpenList Projects Contributors' \
+              -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.GitCommit=v4.2.9-rapid' \
+              -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.Version=v4.2.9-rapid' \
+              -X 'github.com/OpenListTeam/OpenList/v4/internal/conf.WebVersion=rolling'" \
+            -o dist/openlist-rapid .
+          chmod +x dist/openlist-rapid
+          sha256sum dist/openlist-rapid > dist/openlist-rapid.sha256
+          ls -lh dist
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="v4.2.9-rapid.${{ github.run_number }}"
+          gh release create "$TAG" dist/openlist-rapid dist/openlist-rapid.sha256 \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "OpenList v4.2.9 + X-OpenList-Upload-Mode ($TAG)" \
+            --notes "Patched OpenList v4.2.9: the 115 driver reports the actual upload channel via the X-OpenList-Upload-Mode response header on PUT /api/fs/put (rapid|oss|multipart)."
+          echo "Release tag: $TAG" >> "$GITHUB_STEP_SUMMARY"

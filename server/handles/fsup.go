@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/OpenListTeam/OpenList/v4/internal/conf"
+	"github.com/OpenListTeam/OpenList/v4/internal/driver"
 	"github.com/OpenListTeam/OpenList/v4/internal/errs"
 	"github.com/OpenListTeam/OpenList/v4/internal/fs"
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
@@ -132,14 +133,18 @@ func FsStream(c *gin.Context) {
 		WebPutAsTask: asTask,
 	}
 	var t task.TaskExtensionInfo
+	uploadMode := &driver.UploadModeHolder{}
 	if asTask {
-		t, err = fs.PutAsTask(c.Request.Context(), dir, s)
+		t, err = fs.PutAsTask(driver.WithUploadModeHolder(c.Request.Context(), uploadMode), dir, s)
 	} else {
-		err = fs.PutDirectly(c.Request.Context(), dir, s)
+		err = fs.PutDirectly(driver.WithUploadModeHolder(c.Request.Context(), uploadMode), dir, s)
 	}
 	if err != nil {
 		common.ErrorResp(c, err, 500)
 		return
+	}
+	if m := uploadMode.Get(); m != "" {
+		c.Header("X-OpenList-Upload-Mode", m)
 	}
 	if generateSeed {
 		if err = writeUploadSeedSidecar(c, dir, name, size, seedHasher); err != nil {

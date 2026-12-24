@@ -201,6 +201,9 @@ func (d *Pan115) Put(ctx context.Context, dstDir model.Obj, stream model.FileStr
 	if matched, err := fastInfo.Ok(); err != nil {
 		return nil, err
 	} else if matched {
+		if h := driver.UploadModeHolderFrom(ctx); h != nil {
+			h.Set("rapid")
+		}
 		f, err := d.getNewFileByPickCode(fastInfo.PickCode)
 		if err != nil {
 			return nil, nil
@@ -211,11 +214,17 @@ func (d *Pan115) Put(ctx context.Context, dstDir model.Obj, stream model.FileStr
 	var uploadResult *UploadResult
 	// 闪传失败，上传
 	if stream.GetSize() <= 10*utils.MB { // 文件大小小于10MB，改用普通模式上传
+		if h := driver.UploadModeHolderFrom(ctx); h != nil {
+			h.Set("oss")
+		}
 		if uploadResult, err = d.UploadByOSS(ctx, &fastInfo.UploadOSSParams, stream, dirID, up); err != nil {
 			return nil, err
 		}
 	} else {
 		// 分片上传
+		if h := driver.UploadModeHolderFrom(ctx); h != nil {
+			h.Set("multipart")
+		}
 		if uploadResult, err = d.UploadByMultipart(ctx, &fastInfo.UploadOSSParams, stream.GetSize(), stream, dirID, up); err != nil {
 			return nil, err
 		}
