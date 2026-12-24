@@ -21,6 +21,18 @@ jobs:
         with:
           go-version: '1.26'
 
+      - name: Fetch frontend dist
+        run: |
+          set -e
+          url=$(curl -fsSL https://api.github.com/repos/OpenListTeam/OpenList-Frontend/releases/latest \
+            | jq -r '.assets[].browser_download_url' \
+            | grep 'openlist-frontend-dist' | grep -v lite | grep '\.tar\.gz$' | head -1)
+          echo "frontend dist: $url"
+          rm -rf public/dist && mkdir -p public/dist
+          curl -fsSL "$url" -o /tmp/dist.tar.gz
+          tar -xzf /tmp/dist.tar.gz -C public/dist
+          ls public/dist | head
+
       - name: Build linux/amd64 static binary
         run: |
           set -e
